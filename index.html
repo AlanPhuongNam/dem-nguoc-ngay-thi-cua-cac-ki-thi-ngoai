@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Đếm Ngược Ngày Thi Của Các Kì Thi Ngoài THPTQG</title>
+  <title>Đếm Ngược Ngày Thi</title>
 
   <style>
     * {
@@ -346,6 +346,75 @@
       color: #93c5fd;
     }
 
+    /* ================= Ô CHỮ NHẬT THẢ XUỐNG CHỌN ĐỢT THI ================= */
+    .batch-selector-wrapper {
+      display: flex;
+      justify-content: center;
+      margin-top: 28px;
+      margin-bottom: -18px;
+    }
+
+    .batch-select-box {
+      position: relative;
+      width: 100%;
+      max-width: 280px;
+    }
+
+    .batch-select {
+      width: 100%;
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      padding: 10px 38px 10px 16px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid rgba(174, 197, 255, 0.3);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      outline: none;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+    }
+
+    .batch-select:hover,
+    .batch-select:focus {
+      border-color: #60a5fa;
+      background: rgba(15, 23, 42, 0.68);
+    }
+
+    .batch-select option {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-weight: normal;
+    }
+
+    .batch-select-arrow {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      font-size: 11px;
+      color: #93c5fd;
+    }
+
+    /* Hiệu ứng chuyển mờ khi đổi đợt / đổi kỳ thi */
+    .fade-switch {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.26s ease, transform 0.26s ease;
+    }
+
+    .fade-switch.is-switching {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
     /* ================= GIAO DIỆN MẶC ĐỊNH (KHI NỀN TỐI) ================= */
     .tag {
       display: inline-block;
@@ -385,7 +454,7 @@
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 14px;
-      margin: 40px 0 30px;
+      margin: 34px 0 30px;
     }
 
     .time-box {
@@ -437,7 +506,8 @@
       text-shadow: 0 2px 8px rgba(255, 255, 255, 0.7);
     }
 
-    body.light-mode .exam-select {
+    body.light-mode .exam-select,
+    body.light-mode .batch-select {
       background: rgba(255, 255, 255, 0.78);
       border-color: rgba(30, 58, 138, 0.35);
       color: #1e3a8a;
@@ -445,17 +515,21 @@
     }
 
     body.light-mode .exam-select:hover,
-    body.light-mode .exam-select:focus {
+    body.light-mode .exam-select:focus,
+    body.light-mode .batch-select:hover,
+    body.light-mode .batch-select:focus {
       background: rgba(255, 255, 255, 0.92);
       border-color: #1d4ed8;
     }
 
-    body.light-mode .exam-select option {
+    body.light-mode .exam-select option,
+    body.light-mode .batch-select option {
       background-color: #ffffff;
       color: #111827;
     }
 
-    body.light-mode .exam-select-arrow {
+    body.light-mode .exam-select-arrow,
+    body.light-mode .batch-select-arrow {
       color: #1e3a8a;
     }
 
@@ -638,9 +712,10 @@
       </div>
     </div>
 
-    <div class="tag" id="examDateTag">Ngày thi: 26-27/11/2026</div>
-
-    <h1 id="examTitle">Đếm Ngược Ngày Thi Khảo Sát THPTQG Lần 1</h1>
+    <div id="examHeaderSwitch" class="fade-switch">
+      <div class="tag" id="examDateTag">Ngày thi: 26-27/11/2026</div>
+      <h1 id="examTitle">Đếm Ngược Ngày Thi Khảo Sát THPTQG Lần 1</h1>
+    </div>
 
     <!-- Khung hiển thị câu nói tự đổi -->
     <div>
@@ -648,32 +723,42 @@
         Muốn tiến bộ thì phải học - Chủ tịch Hồ Chí Minh
       </p>
     </div>
-    
-    <div class="timer">
-      <div class="time-box">
-        <div class="number" id="days">00</div>
-        <div class="label">NGÀY</div>
-      </div>
 
-      <div class="time-box">
-        <div class="number" id="hours">00</div>
-        <div class="label">GIỜ</div>
-      </div>
-
-      <div class="time-box">
-        <div class="number" id="minutes">00</div>
-        <div class="label">PHÚT</div>
-      </div>
-
-      <div class="time-box">
-        <div class="number" id="seconds">00</div>
-        <div class="label">GIÂY</div>
+    <!-- Ô CHỮ NHẬT THẢ XUỐNG CHỌN ĐỢT THI NGAY TRÊN PHẦN THỜI GIAN -->
+    <div class="batch-selector-wrapper" id="batchSelectorWrapper">
+      <div class="batch-select-box">
+        <select id="batchSelect" class="batch-select" aria-label="Chọn đợt thi"></select>
+        <span class="batch-select-arrow">&#9662;</span>
       </div>
     </div>
 
-    <div class="message" id="message">
-      Hãy tập trung vào mục tiêu của bạn.
-      Một ngày nỗ lực hôm nay sẽ tạo nên khác biệt ngày mai!
+    <div id="countdownSwitch" class="fade-switch">
+      <div class="timer">
+        <div class="time-box">
+          <div class="number" id="days">00</div>
+          <div class="label">NGÀY</div>
+        </div>
+
+        <div class="time-box">
+          <div class="number" id="hours">00</div>
+          <div class="label">GIỜ</div>
+        </div>
+
+        <div class="time-box">
+          <div class="number" id="minutes">00</div>
+          <div class="label">PHÚT</div>
+        </div>
+
+        <div class="time-box">
+          <div class="number" id="seconds">00</div>
+          <div class="label">GIÂY</div>
+        </div>
+      </div>
+
+      <div class="message" id="message">
+        Hãy tập trung vào mục tiêu của bạn.
+        Một ngày nỗ lực hôm nay sẽ tạo nên khác biệt ngày mai!
+      </div>
     </div>
 
     <div class="footer">
@@ -682,62 +767,118 @@
   </main>
 
   <script>
-    // 1. DANH SÁCH CÁC KỲ THI & TỰ ĐỘNG CHỌN KỲ THI CÓ THỜI GIAN LÂU NHẤT
-    // Bạn có thể chỉnh sửa trực tiếp ngày giờ (targetDate) và nhãn hiển thị (dateLabel) tại đây
+    // 1. DANH SÁCH CÁC KỲ THI & CÁC ĐỢT THI
+    // Mỗi kỳ thi có thể có 1 hoặc nhiều đợt (batches) để chuyển đổi
     const exams = [
       {
         id: "khao-sat",
-        optionName: "Kỳ thi Khảo sát THPTQG Lần 1",
-        title: "Đếm Ngược Ngày Thi Khảo Sát THPTQG Lần 1",
-        dateLabel: "Ngày thi: 26-27/11/2026",
-        targetDate: "2026-11-26T13:30:00+07:00"
+        optionName: "Kỳ thi Khảo sát THPTQG",
+        titlePrefix: "Đếm Ngược Ngày Thi Khảo Sát THPTQG",
+        batches: [
+          {
+            id: "dot-1",
+            batchName: "Đợt 1 (26-27/11/2026)",
+            dateLabel: "Ngày thi: 26-27/11/2026",
+            targetDate: "2026-11-26T13:30:00+07:00"
+          },
+          {
+            id: "dot-2",
+            batchName: "Đợt 2 (28-29/01/2027)",
+            dateLabel: "Ngày thi: 28-29/01/2027",
+            targetDate: "2027-01-28T07:30:00+07:00"
+          }
+        ]
       },
       {
         id: "danh-gia-tu-duy",
         optionName: "Kỳ thi Đánh giá tư duy (TSA)",
-        title: "Đếm Ngược Ngày Thi Đánh Giá Tư Duy",
-        dateLabel: "Ngày thi: 24/01/2027",
-        targetDate: "2027-01-24T07:30:00+07:00"
+        titlePrefix: "Đếm Ngược Ngày Thi Đánh Giá Tư Duy",
+        batches: [
+          {
+            id: "tsa-1",
+            batchName: "Đợt 1 (24/01/2027)",
+            dateLabel: "Ngày thi: 24/01/2027",
+            targetDate: "2027-01-24T07:30:00+07:00"
+          },
+          {
+            id: "tsa-2",
+            batchName: "Đợt 2 (06/03/2027)",
+            dateLabel: "Ngày thi: 06/03/2027",
+            targetDate: "2027-03-06T07:30:00+07:00"
+          }
+        ]
       },
       {
         id: "danh-gia-nang-luc",
         optionName: "Kỳ thi Đánh giá năng lực (HSA)",
-        title: "Đếm Ngược Ngày Thi Đánh Giá Năng Lực",
-        dateLabel: "Ngày thi: 15/03/2027",
-        targetDate: "2027-03-15T07:30:00+07:00"
+        titlePrefix: "Đếm Ngược Ngày Thi Đánh Giá Năng Lực",
+        batches: [
+          {
+            id: "hsa-1",
+            batchName: "Đợt 1 (15/03/2027)",
+            dateLabel: "Ngày thi: 15/03/2027",
+            targetDate: "2027-03-15T07:30:00+07:00"
+          },
+          {
+            id: "hsa-2",
+            batchName: "Đợt 2 (18/04/2027)",
+            dateLabel: "Ngày thi: 18/04/2027",
+            targetDate: "2027-04-18T07:30:00+07:00"
+          }
+        ]
       },
       {
         id: "v-act",
         optionName: "Kỳ thi Đánh giá năng lực V-ACT",
-        title: "Đếm Ngược Ngày Thi V-ACT",
-        dateLabel: "Ngày thi: 30/03/2027",
-        targetDate: "2027-03-30T07:30:00+07:00"
+        titlePrefix: "Đếm Ngược Ngày Thi V-ACT",
+        batches: [
+          {
+            id: "vact-1",
+            batchName: "Đợt 1 (30/03/2027)",
+            dateLabel: "Ngày thi: 30/03/2027",
+            targetDate: "2027-03-30T07:30:00+07:00"
+          },
+          {
+            id: "vact-2",
+            batchName: "Đợt 2 (24/05/2027)",
+            dateLabel: "Ngày thi: 24/05/2027",
+            targetDate: "2027-05-24T07:30:00+07:00"
+          }
+        ]
       }
     ];
 
     const defaultMessage = "Hãy tập trung vào mục tiêu của bạn. Một ngày nỗ lực hôm nay sẽ tạo nên khác biệt ngày mai!";
     const examSelect = document.getElementById("examSelect");
+    const batchSelectorWrapper = document.getElementById("batchSelectorWrapper");
+    const batchSelect = document.getElementById("batchSelect");
+    const examHeaderSwitch = document.getElementById("examHeaderSwitch");
+    const countdownSwitch = document.getElementById("countdownSwitch");
     const examDateTag = document.getElementById("examDateTag");
     const examTitle = document.getElementById("examTitle");
     const messageElement = document.getElementById("message");
 
-    // Tìm kỳ thi có thời gian chờ lâu nhất tính từ lúc mở trang
-    function getLongestRemainingExam() {
+    // Tìm kỳ thi (và đợt có thời gian xa nhất) có thời gian chờ lâu nhất lúc mở trang
+    function getLongestRemainingSelection() {
       const nowTime = Date.now();
-      let longestExam = exams[0];
-      let maxDiff = new Date(exams[0].targetDate).getTime() - nowTime;
+      let bestExam = exams[0];
+      let bestBatch = exams[0].batches[0];
+      let maxDiff = new Date(bestBatch.targetDate).getTime() - nowTime;
 
-      for (let i = 1; i < exams.length; i++) {
-        const diff = new Date(exams[i].targetDate).getTime() - nowTime;
-        if (diff > maxDiff) {
-          maxDiff = diff;
-          longestExam = exams[i];
+      for (const exam of exams) {
+        for (const batch of exam.batches) {
+          const diff = new Date(batch.targetDate).getTime() - nowTime;
+          if (diff > maxDiff) {
+            maxDiff = diff;
+            bestExam = exam;
+            bestBatch = batch;
+          }
         }
       }
-      return longestExam;
+      return { exam: bestExam, batch: bestBatch };
     }
 
-    // Đổ danh sách kỳ thi vào ô chọn
+    // Đổ danh sách kỳ thi
     exams.forEach((exam) => {
       const option = document.createElement("option");
       option.value = exam.id;
@@ -745,25 +886,78 @@
       examSelect.appendChild(option);
     });
 
-    let currentExam = getLongestRemainingExam();
-    let examDate = new Date(currentExam.targetDate);
-    examSelect.value = currentExam.id;
+    let currentExam = exams[0];
+    let currentBatch = exams[0].batches[0];
+    let examDate = new Date(currentBatch.targetDate);
+    let switchTimeout = null;
 
-    function applySelectedExam(examObj) {
+    function populateBatchesForExam(examObj, selectedBatchId) {
+      batchSelect.innerHTML = "";
+      if (!examObj.batches || examObj.batches.length <= 1) {
+        batchSelectorWrapper.style.display = "none";
+        return;
+      }
+
+      batchSelectorWrapper.style.display = "flex";
+      examObj.batches.forEach((batch) => {
+        const option = document.createElement("option");
+        option.value = batch.id;
+        option.textContent = batch.batchName;
+        batchSelect.appendChild(option);
+      });
+
+      batchSelect.value = selectedBatchId || examObj.batches[0].id;
+    }
+
+    function renderExamState(examObj, batchObj) {
       currentExam = examObj;
-      examDate = new Date(examObj.targetDate);
-      examDateTag.textContent = examObj.dateLabel;
-      examTitle.textContent = examObj.title;
-      document.title = examObj.title;
+      currentBatch = batchObj;
+      examDate = new Date(batchObj.targetDate);
+
+      const batchLabelShort = batchObj.batchName.split(" (")[0];
+      const fullTitle = examObj.batches.length > 1
+        ? `${examObj.titlePrefix} - ${batchLabelShort}`
+        : examObj.titlePrefix;
+
+      examDateTag.textContent = batchObj.dateLabel;
+      examTitle.textContent = fullTitle;
+      document.title = fullTitle;
       messageElement.textContent = defaultMessage;
       updateCountdown();
     }
 
-    examSelect.addEventListener("change", (e) => {
-      const selected = exams.find((item) => item.id === e.target.value);
-      if (selected) {
-        applySelectedExam(selected);
+    function applySelectionWithFade(examObj, batchObj, updateHeader = true) {
+      if (switchTimeout) {
+        clearTimeout(switchTimeout);
       }
+
+      if (updateHeader) {
+        examHeaderSwitch.classList.add("is-switching");
+      }
+      countdownSwitch.classList.add("is-switching");
+
+      switchTimeout = setTimeout(() => {
+        renderExamState(examObj, batchObj);
+        if (updateHeader) {
+          examHeaderSwitch.classList.remove("is-switching");
+        }
+        countdownSwitch.classList.remove("is-switching");
+      }, 240);
+    }
+
+    examSelect.addEventListener("change", (e) => {
+      const selectedExam = exams.find((item) => item.id === e.target.value);
+      if (!selectedExam) return;
+      const defaultBatch = selectedExam.batches[0];
+      populateBatchesForExam(selectedExam, defaultBatch.id);
+      applySelectionWithFade(selectedExam, defaultBatch, true);
+    });
+
+    batchSelect.addEventListener("change", (e) => {
+      const selectedBatch = currentExam.batches.find((b) => b.id === e.target.value);
+      if (!selectedBatch) return;
+      // Khi đổi đợt, làm mờ phần tiêu đề/ngày thi & phần thời gian để chuyển mượt mà
+      applySelectionWithFade(currentExam, selectedBatch, true);
     });
 
     function updateCountdown() {
@@ -791,8 +985,11 @@
       document.getElementById("seconds").textContent = String(seconds).padStart(2, "0");
     }
 
-    // Khởi tạo giao diện với kỳ thi có thời gian lâu nhất
-    applySelectedExam(currentExam);
+    // Khởi tạo mặc định với kỳ thi & đợt có thời gian chờ lâu nhất
+    const initialSelection = getLongestRemainingSelection();
+    examSelect.value = initialSelection.exam.id;
+    populateBatchesForExam(initialSelection.exam, initialSelection.batch.id);
+    renderExamState(initialSelection.exam, initialSelection.batch);
     setInterval(updateCountdown, 1000);
 
     // 2. Ngân hàng câu nói & Tự động đổi mỗi 10 giây
