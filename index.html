@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Đếm Ngược Ngày Thi Khảo Sát THPTQG Lần 1</title>
+  <title>Đếm Ngược Ngày Thi Của Các Kì Thi Ngoài THPTQG</title>
 
   <style>
     * {
@@ -289,6 +289,63 @@
       background: rgba(239, 68, 68, 0.8);
     }
 
+    /* ================= Ô CHỮ NHẬT CHỌN KỲ THI ================= */
+    .exam-selector-wrapper {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+
+    .exam-select-box {
+      position: relative;
+      width: 100%;
+      max-width: 390px;
+    }
+
+    .exam-select {
+      width: 100%;
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      padding: 12px 42px 12px 18px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(174, 197, 255, 0.35);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: bold;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      outline: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .exam-select:hover,
+    .exam-select:focus {
+      border-color: #60a5fa;
+      background: rgba(15, 23, 42, 0.72);
+    }
+
+    .exam-select option {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-weight: normal;
+      padding: 10px;
+    }
+
+    .exam-select-arrow {
+      position: absolute;
+      right: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      font-size: 12px;
+      color: #93c5fd;
+    }
+
     /* ================= GIAO DIỆN MẶC ĐỊNH (KHI NỀN TỐI) ================= */
     .tag {
       display: inline-block;
@@ -301,8 +358,8 @@
     }
 
     h1 {
-      font-size: clamp(32px, 6vw, 58px);
-      margin: 25px 0 12px;
+      font-size: clamp(32px, 6vw, 56px);
+      margin: 22px 0 12px;
       line-height: 1.2;
     }
 
@@ -378,6 +435,28 @@
 
     body.light-mode h1 {
       text-shadow: 0 2px 8px rgba(255, 255, 255, 0.7);
+    }
+
+    body.light-mode .exam-select {
+      background: rgba(255, 255, 255, 0.78);
+      border-color: rgba(30, 58, 138, 0.35);
+      color: #1e3a8a;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    body.light-mode .exam-select:hover,
+    body.light-mode .exam-select:focus {
+      background: rgba(255, 255, 255, 0.92);
+      border-color: #1d4ed8;
+    }
+
+    body.light-mode .exam-select option {
+      background-color: #ffffff;
+      color: #111827;
+    }
+
+    body.light-mode .exam-select-arrow {
+      color: #1e3a8a;
     }
 
     body.light-mode .tag {
@@ -551,9 +630,17 @@
   </div>
 
   <main class="container">
-    <div class="tag">Ngày thi: 26-27/11/2026</div>
+    <!-- Ô CHỮ NHẬT KÉO XUỐNG CHỌN KỲ THI -->
+    <div class="exam-selector-wrapper">
+      <div class="exam-select-box">
+        <select id="examSelect" class="exam-select" aria-label="Chọn kỳ thi đếm ngược"></select>
+        <span class="exam-select-arrow">&#9662;</span>
+      </div>
+    </div>
 
-    <h1>Đếm Ngược Ngày Thi Khảo Sát THPTQG Lần 1</h1>
+    <div class="tag" id="examDateTag">Ngày thi: 26-27/11/2026</div>
+
+    <h1 id="examTitle">Đếm Ngược Ngày Thi Khảo Sát THPTQG Lần 1</h1>
 
     <!-- Khung hiển thị câu nói tự đổi -->
     <div>
@@ -595,8 +682,89 @@
   </main>
 
   <script>
-    // 1. Đếm ngược
-    const examDate = new Date("2026-11-26T13:30:00+07:00");
+    // 1. DANH SÁCH CÁC KỲ THI & TỰ ĐỘNG CHỌN KỲ THI CÓ THỜI GIAN LÂU NHẤT
+    // Bạn có thể chỉnh sửa trực tiếp ngày giờ (targetDate) và nhãn hiển thị (dateLabel) tại đây
+    const exams = [
+      {
+        id: "khao-sat",
+        optionName: "Kỳ thi Khảo sát THPTQG Lần 1",
+        title: "Đếm Ngược Ngày Thi Khảo Sát THPTQG Lần 1",
+        dateLabel: "Ngày thi: 26-27/11/2026",
+        targetDate: "2026-11-26T13:30:00+07:00"
+      },
+      {
+        id: "danh-gia-tu-duy",
+        optionName: "Kỳ thi Đánh giá tư duy (TSA)",
+        title: "Đếm Ngược Ngày Thi Đánh Giá Tư Duy",
+        dateLabel: "Ngày thi: 24/01/2027",
+        targetDate: "2027-01-24T07:30:00+07:00"
+      },
+      {
+        id: "danh-gia-nang-luc",
+        optionName: "Kỳ thi Đánh giá năng lực (HSA)",
+        title: "Đếm Ngược Ngày Thi Đánh Giá Năng Lực",
+        dateLabel: "Ngày thi: 15/03/2027",
+        targetDate: "2027-03-15T07:30:00+07:00"
+      },
+      {
+        id: "v-act",
+        optionName: "Kỳ thi Đánh giá năng lực V-ACT",
+        title: "Đếm Ngược Ngày Thi V-ACT",
+        dateLabel: "Ngày thi: 30/03/2027",
+        targetDate: "2027-03-30T07:30:00+07:00"
+      }
+    ];
+
+    const defaultMessage = "Hãy tập trung vào mục tiêu của bạn. Một ngày nỗ lực hôm nay sẽ tạo nên khác biệt ngày mai!";
+    const examSelect = document.getElementById("examSelect");
+    const examDateTag = document.getElementById("examDateTag");
+    const examTitle = document.getElementById("examTitle");
+    const messageElement = document.getElementById("message");
+
+    // Tìm kỳ thi có thời gian chờ lâu nhất tính từ lúc mở trang
+    function getLongestRemainingExam() {
+      const nowTime = Date.now();
+      let longestExam = exams[0];
+      let maxDiff = new Date(exams[0].targetDate).getTime() - nowTime;
+
+      for (let i = 1; i < exams.length; i++) {
+        const diff = new Date(exams[i].targetDate).getTime() - nowTime;
+        if (diff > maxDiff) {
+          maxDiff = diff;
+          longestExam = exams[i];
+        }
+      }
+      return longestExam;
+    }
+
+    // Đổ danh sách kỳ thi vào ô chọn
+    exams.forEach((exam) => {
+      const option = document.createElement("option");
+      option.value = exam.id;
+      option.textContent = exam.optionName;
+      examSelect.appendChild(option);
+    });
+
+    let currentExam = getLongestRemainingExam();
+    let examDate = new Date(currentExam.targetDate);
+    examSelect.value = currentExam.id;
+
+    function applySelectedExam(examObj) {
+      currentExam = examObj;
+      examDate = new Date(examObj.targetDate);
+      examDateTag.textContent = examObj.dateLabel;
+      examTitle.textContent = examObj.title;
+      document.title = examObj.title;
+      messageElement.textContent = defaultMessage;
+      updateCountdown();
+    }
+
+    examSelect.addEventListener("change", (e) => {
+      const selected = exams.find((item) => item.id === e.target.value);
+      if (selected) {
+        applySelectedExam(selected);
+      }
+    });
 
     function updateCountdown() {
       const now = new Date();
@@ -607,8 +775,7 @@
         document.getElementById("hours").textContent = "00";
         document.getElementById("minutes").textContent = "00";
         document.getElementById("seconds").textContent = "00";
-        document.getElementById("message").textContent =
-          "Chúc bạn hoàn thành kỳ thi thật tốt!";
+        messageElement.textContent = "Chúc bạn hoàn thành kỳ thi thật tốt!";
         return;
       }
 
@@ -624,7 +791,8 @@
       document.getElementById("seconds").textContent = String(seconds).padStart(2, "0");
     }
 
-    updateCountdown();
+    // Khởi tạo giao diện với kỳ thi có thời gian lâu nhất
+    applySelectedExam(currentExam);
     setInterval(updateCountdown, 1000);
 
     // 2. Ngân hàng câu nói & Tự động đổi mỗi 10 giây
