@@ -27,7 +27,28 @@
       padding: 24px;
     }
 
+    /* Lớp phủ làm mờ nền khi chuyển kỳ thi */
+    .bg-blur-transition {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      pointer-events: none;
+      opacity: 0;
+      backdrop-filter: blur(0px);
+      -webkit-backdrop-filter: blur(0px);
+      background: rgba(15, 23, 42, 0.18);
+      transition: opacity 0.28s ease, backdrop-filter 0.28s ease, -webkit-backdrop-filter 0.28s ease;
+    }
+
+    .bg-blur-transition.active {
+      opacity: 1;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
     .container {
+      position: relative;
+      z-index: 10;
       width: 100%;
       max-width: 850px;
       text-align: center;
@@ -654,6 +675,9 @@
 </head>
 
 <body>
+  <!-- LỚP PHỦ LÀM MỜ NỀN KHI CHUYỂN KỲ THI -->
+  <div class="bg-blur-transition" id="bgBlurTransition"></div>
+
   <!-- KHUNG ẢNH ĐỘNG LỰC Ở GÓC TRÁI -->
   <aside class="motivation-widget">
     <div class="widget-title">Ảnh động lực</div>
@@ -714,7 +738,7 @@
 
     <div id="examHeaderSwitch" class="fade-switch">
       <div class="tag" id="examDateTag">Ngày thi: 26-27/11/2026</div>
-      <h1 id="examTitle">Đếm Ngược Ngày Thi Khảo Sát THPTQG Lần 1</h1>
+      <h1 id="examTitle">Đếm Ngược Ngày Thi Khảo Sát THPTQG</h1>
     </div>
 
     <!-- Khung hiển thị câu nói tự đổi -->
@@ -767,13 +791,16 @@
   </main>
 
   <script>
-    // 1. DANH SÁCH CÁC KỲ THI & CÁC ĐỢT THI
-    // Mỗi kỳ thi có thể có 1 hoặc nhiều đợt (batches) để chuyển đổi
+    const fallbackBgImage = "view-from-the-airplane-window-beautiful-cloudscape-with-blue-sky-wonderful-panorama-above-white-clouds-as-seen-through-window-of-an-plane-traveling-by-air-concept-free-photo.jpg";
+
+    // 1. DANH SÁCH CÁC KỲ THI, ẢNH NỀN MẶC ĐỊNH RIÊNG & CÁC ĐỢT THI
+    // Bạn có thể đổi defaultBg của từng kỳ thi sang tên file ảnh local hoặc link ảnh mong muốn
     const exams = [
       {
         id: "khao-sat",
         optionName: "Kỳ thi Khảo sát THPTQG",
         titlePrefix: "Đếm Ngược Ngày Thi Khảo Sát THPTQG",
+        defaultBg: fallbackBgImage,
         batches: [
           {
             id: "dot-1",
@@ -793,6 +820,7 @@
         id: "danh-gia-tu-duy",
         optionName: "Kỳ thi Đánh giá tư duy (TSA)",
         titlePrefix: "Đếm Ngược Ngày Thi Đánh Giá Tư Duy",
+        defaultBg: "20200802-tld_7853-2a-2.jpg",
         batches: [
           {
             id: "tsa-1",
@@ -812,6 +840,7 @@
         id: "danh-gia-nang-luc",
         optionName: "Kỳ thi Đánh giá năng lực (HSA)",
         titlePrefix: "Đếm Ngược Ngày Thi Đánh Giá Năng Lực",
+        defaultBg: "Cổng_Đại_học_Quốc_gia_Hà_Nội,_tại_xã_Hòa_Lạc,_Hà_Nội,_Việt_Nam.jpg",
         batches: [
           {
             id: "hsa-1",
@@ -831,6 +860,7 @@
         id: "v-act",
         optionName: "Kỳ thi Đánh giá năng lực V-ACT",
         titlePrefix: "Đếm Ngược Ngày Thi V-ACT",
+        defaultBg: "DSC_0072_1_1.jpg",
         batches: [
           {
             id: "vact-1",
@@ -854,170 +884,12 @@
     const batchSelect = document.getElementById("batchSelect");
     const examHeaderSwitch = document.getElementById("examHeaderSwitch");
     const countdownSwitch = document.getElementById("countdownSwitch");
+    const bgBlurTransition = document.getElementById("bgBlurTransition");
     const examDateTag = document.getElementById("examDateTag");
     const examTitle = document.getElementById("examTitle");
     const messageElement = document.getElementById("message");
 
-    // Tìm kỳ thi (và đợt có thời gian xa nhất) có thời gian chờ lâu nhất lúc mở trang
-    function getLongestRemainingSelection() {
-      const nowTime = Date.now();
-      let bestExam = exams[0];
-      let bestBatch = exams[0].batches[0];
-      let maxDiff = new Date(bestBatch.targetDate).getTime() - nowTime;
-
-      for (const exam of exams) {
-        for (const batch of exam.batches) {
-          const diff = new Date(batch.targetDate).getTime() - nowTime;
-          if (diff > maxDiff) {
-            maxDiff = diff;
-            bestExam = exam;
-            bestBatch = batch;
-          }
-        }
-      }
-      return { exam: bestExam, batch: bestBatch };
-    }
-
-    // Đổ danh sách kỳ thi
-    exams.forEach((exam) => {
-      const option = document.createElement("option");
-      option.value = exam.id;
-      option.textContent = exam.optionName;
-      examSelect.appendChild(option);
-    });
-
-    let currentExam = exams[0];
-    let currentBatch = exams[0].batches[0];
-    let examDate = new Date(currentBatch.targetDate);
-    let switchTimeout = null;
-
-    function populateBatchesForExam(examObj, selectedBatchId) {
-      batchSelect.innerHTML = "";
-      if (!examObj.batches || examObj.batches.length <= 1) {
-        batchSelectorWrapper.style.display = "none";
-        return;
-      }
-
-      batchSelectorWrapper.style.display = "flex";
-      examObj.batches.forEach((batch) => {
-        const option = document.createElement("option");
-        option.value = batch.id;
-        option.textContent = batch.batchName;
-        batchSelect.appendChild(option);
-      });
-
-      batchSelect.value = selectedBatchId || examObj.batches[0].id;
-    }
-
-    function renderExamState(examObj, batchObj) {
-      currentExam = examObj;
-      currentBatch = batchObj;
-      examDate = new Date(batchObj.targetDate);
-
-      const batchLabelShort = batchObj.batchName.split(" (")[0];
-      const fullTitle = examObj.batches.length > 1
-        ? `${examObj.titlePrefix} - ${batchLabelShort}`
-        : examObj.titlePrefix;
-
-      examDateTag.textContent = batchObj.dateLabel;
-      examTitle.textContent = fullTitle;
-      document.title = fullTitle;
-      messageElement.textContent = defaultMessage;
-      updateCountdown();
-    }
-
-    function applySelectionWithFade(examObj, batchObj, updateHeader = true) {
-      if (switchTimeout) {
-        clearTimeout(switchTimeout);
-      }
-
-      if (updateHeader) {
-        examHeaderSwitch.classList.add("is-switching");
-      }
-      countdownSwitch.classList.add("is-switching");
-
-      switchTimeout = setTimeout(() => {
-        renderExamState(examObj, batchObj);
-        if (updateHeader) {
-          examHeaderSwitch.classList.remove("is-switching");
-        }
-        countdownSwitch.classList.remove("is-switching");
-      }, 240);
-    }
-
-    examSelect.addEventListener("change", (e) => {
-      const selectedExam = exams.find((item) => item.id === e.target.value);
-      if (!selectedExam) return;
-      const defaultBatch = selectedExam.batches[0];
-      populateBatchesForExam(selectedExam, defaultBatch.id);
-      applySelectionWithFade(selectedExam, defaultBatch, true);
-    });
-
-    batchSelect.addEventListener("change", (e) => {
-      const selectedBatch = currentExam.batches.find((b) => b.id === e.target.value);
-      if (!selectedBatch) return;
-      // Khi đổi đợt, làm mờ phần tiêu đề/ngày thi & phần thời gian để chuyển mượt mà
-      applySelectionWithFade(currentExam, selectedBatch, true);
-    });
-
-    function updateCountdown() {
-      const now = new Date();
-      const difference = examDate.getTime() - now.getTime();
-
-      if (difference <= 0) {
-        document.getElementById("days").textContent = "000";
-        document.getElementById("hours").textContent = "00";
-        document.getElementById("minutes").textContent = "00";
-        document.getElementById("seconds").textContent = "00";
-        messageElement.textContent = "Chúc bạn hoàn thành kỳ thi thật tốt!";
-        return;
-      }
-
-      const totalSeconds = Math.floor(difference / 1000);
-      const days = Math.floor(totalSeconds / 86400);
-      const hours = Math.floor((totalSeconds % 86400) / 3600);
-      const minutes = Math.floor((totalSeconds % 3600) / 60);
-      const seconds = totalSeconds % 60;
-
-      document.getElementById("days").textContent = String(days);
-      document.getElementById("hours").textContent = String(hours).padStart(2, "0");
-      document.getElementById("minutes").textContent = String(minutes).padStart(2, "0");
-      document.getElementById("seconds").textContent = String(seconds).padStart(2, "0");
-    }
-
-    // Khởi tạo mặc định với kỳ thi & đợt có thời gian chờ lâu nhất
-    const initialSelection = getLongestRemainingSelection();
-    examSelect.value = initialSelection.exam.id;
-    populateBatchesForExam(initialSelection.exam, initialSelection.batch.id);
-    renderExamState(initialSelection.exam, initialSelection.batch);
-    setInterval(updateCountdown, 1000);
-
-    // 2. Ngân hàng câu nói & Tự động đổi mỗi 10 giây
-    const quotes = [
-      "Muốn tiến bộ thì phải học - Chủ tịch Hồ Chí Minh",
-      "Hãy học hỏi như bạn sẽ sống mãi mãi và sống như bạn sẽ chết ngay mai - Mahatma Gandhi ",
-      "Giáo dục là vũ khí mạnh nhất mà người ta có thể sử dụng để thay đổi cả thế giới - Nelson Mandela",
-      "Học tập là trải nghiệm. Còn tất cả mọi thứ chỉ là thông tin - Albert Einstein",
-      "Học tập không bao giờ tàn phệ trí tuệ / Người học học cả đời - Leonardo da Vinci",
-      "Học, học nữa, học mãi - Lê-nin",
-      "The beautiful thing about learning is that no one can take it away from you - Anonymous"
-    ];
-
-    let quoteIndex = 0;
-    const quoteElement = document.getElementById("quote");
-
-    function changeQuote() {
-      quoteElement.classList.add("fade-out");
-      setTimeout(() => {
-        quoteIndex = (quoteIndex + 1) % quotes.length;
-        quoteElement.textContent = quotes[quoteIndex];
-        quoteElement.classList.remove("fade-out");
-      }, 500);
-    }
-
-    setInterval(changeQuote, 10000);
-
-    // 3. Logic tự động phát hiện độ sáng ảnh nền để đổi màu chữ/khung
+    // 2. LOGIC TỰ ĐỘNG PHÁT HIỆN ĐỘ SÁNG ẢNH NỀN ĐỂ ĐỔI MÀU CHỮ/KHUNG
     function applyContrastByBrightness(avgBrightness) {
       if (avgBrightness > 130) {
         document.body.classList.add("light-mode");
@@ -1055,10 +927,7 @@
       };
     }
 
-    const defaultBgImage = "view-from-the-airplane-window-beautiful-cloudscape-with-blue-sky-wonderful-panorama-above-white-clouds-as-seen-through-window-of-an-plane-traveling-by-air-concept-free-photo.jpg";
-    autoAdjustContrast(defaultBgImage);
-
-    // 4. TÙY CHỈNH MÀU NỀN, ĐỘ SÁNG & TẢI ẢNH NỀN LÊN
+    // 3. TÙY CHỈNH MÀU NỀN, ĐỘ SÁNG & TẢI ẢNH NỀN LÊN
     const bgColorPicker = document.getElementById("bgColorPicker");
     const bgBrightnessSlider = document.getElementById("bgBrightnessSlider");
     const bgImageUpload = document.getElementById("bgImageUpload");
@@ -1068,7 +937,210 @@
 
     let bgMode = "image"; // "image" hoặc "color"
     let uploadedObjectUrl = null;
+    let currentExam = exams[0];
+    let currentBatch = exams[0].batches[0];
+    let examDate = new Date(currentBatch.targetDate);
+    let switchTimeout = null;
+    let blurClearTimeout = null;
 
+    function getExamDefaultBackground(examObj) {
+      return (examObj && examObj.defaultBg) ? examObj.defaultBg : fallbackBgImage;
+    }
+
+    function applyExamDefaultBackground(examObj, force = false) {
+      if (!force && bgMode !== "image") return;
+      if (!force && uploadedObjectUrl) return;
+
+      bgMode = "image";
+      const bgUrl = getExamDefaultBackground(examObj);
+      document.body.style.backgroundColor = "#0f172a";
+      document.body.style.backgroundImage = `url('${bgUrl}')`;
+      autoAdjustContrast(bgUrl);
+    }
+
+    // Tìm kỳ thi (và đợt có thời gian xa nhất) có thời gian chờ lâu nhất lúc mở trang
+    function getLongestRemainingSelection() {
+      const nowTime = Date.now();
+      let bestExam = exams[0];
+      let bestBatch = exams[0].batches[0];
+      let maxDiff = new Date(bestBatch.targetDate).getTime() - nowTime;
+
+      for (const exam of exams) {
+        for (const batch of exam.batches) {
+          const diff = new Date(batch.targetDate).getTime() - nowTime;
+          if (diff > maxDiff) {
+            maxDiff = diff;
+            bestExam = exam;
+            bestBatch = batch;
+          }
+        }
+      }
+      return { exam: bestExam, batch: bestBatch };
+    }
+
+    // Đổ danh sách kỳ thi
+    exams.forEach((exam) => {
+      const option = document.createElement("option");
+      option.value = exam.id;
+      option.textContent = exam.optionName;
+      examSelect.appendChild(option);
+    });
+
+    function populateBatchesForExam(examObj, selectedBatchId) {
+      batchSelect.innerHTML = "";
+      if (!examObj.batches || examObj.batches.length <= 1) {
+        batchSelectorWrapper.style.display = "none";
+        return;
+      }
+
+      batchSelectorWrapper.style.display = "flex";
+      examObj.batches.forEach((batch) => {
+        const option = document.createElement("option");
+        option.value = batch.id;
+        option.textContent = batch.batchName;
+        batchSelect.appendChild(option);
+      });
+
+      batchSelect.value = selectedBatchId || examObj.batches[0].id;
+    }
+
+    function renderExamState(examObj, batchObj, shouldSwitchBg = false) {
+      currentExam = examObj;
+      currentBatch = batchObj;
+      examDate = new Date(batchObj.targetDate);
+
+      const batchLabelShort = batchObj.batchName.split(" (")[0];
+      const fullTitle = examObj.batches.length > 1
+        ? `${examObj.titlePrefix} - ${batchLabelShort}`
+        : examObj.titlePrefix;
+
+      examDateTag.textContent = batchObj.dateLabel;
+      examTitle.textContent = fullTitle;
+      document.title = fullTitle;
+      messageElement.textContent = defaultMessage;
+
+      if (shouldSwitchBg) {
+        applyExamDefaultBackground(examObj, false);
+      }
+
+      updateCountdown();
+    }
+
+    function triggerBlurOverlay(durationMs = 520) {
+      if (blurClearTimeout) {
+        clearTimeout(blurClearTimeout);
+      }
+      bgBlurTransition.classList.add("active");
+      blurClearTimeout = setTimeout(() => {
+        bgBlurTransition.classList.remove("active");
+      }, durationMs);
+    }
+
+    function applySelectionWithFade(examObj, batchObj, options = {}) {
+      const { updateHeader = true, switchExamBg = false, withBlur = false } = options;
+
+      if (switchTimeout) {
+        clearTimeout(switchTimeout);
+      }
+
+      if (withBlur) {
+        triggerBlurOverlay(560);
+      }
+
+      if (updateHeader) {
+        examHeaderSwitch.classList.add("is-switching");
+      }
+      countdownSwitch.classList.add("is-switching");
+
+      switchTimeout = setTimeout(() => {
+        renderExamState(examObj, batchObj, switchExamBg);
+        if (updateHeader) {
+          examHeaderSwitch.classList.remove("is-switching");
+        }
+        countdownSwitch.classList.remove("is-switching");
+      }, 240);
+    }
+
+    examSelect.addEventListener("change", (e) => {
+      const selectedExam = exams.find((item) => item.id === e.target.value);
+      if (!selectedExam) return;
+      const defaultBatch = selectedExam.batches[0];
+      populateBatchesForExam(selectedExam, defaultBatch.id);
+      applySelectionWithFade(selectedExam, defaultBatch, {
+        updateHeader: true,
+        switchExamBg: true,
+        withBlur: true
+      });
+    });
+
+    batchSelect.addEventListener("change", (e) => {
+      const selectedBatch = currentExam.batches.find((b) => b.id === e.target.value);
+      if (!selectedBatch) return;
+      applySelectionWithFade(currentExam, selectedBatch, {
+        updateHeader: true,
+        switchExamBg: false,
+        withBlur: false
+      });
+    });
+
+    function updateCountdown() {
+      const now = new Date();
+      const difference = examDate.getTime() - now.getTime();
+
+      if (difference <= 0) {
+        document.getElementById("days").textContent = "000";
+        document.getElementById("hours").textContent = "00";
+        document.getElementById("minutes").textContent = "00";
+        document.getElementById("seconds").textContent = "00";
+        messageElement.textContent = "Chúc bạn hoàn thành kỳ thi thật tốt!";
+        return;
+      }
+
+      const totalSeconds = Math.floor(difference / 1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      document.getElementById("days").textContent = String(days);
+      document.getElementById("hours").textContent = String(hours).padStart(2, "0");
+      document.getElementById("minutes").textContent = String(minutes).padStart(2, "0");
+      document.getElementById("seconds").textContent = String(seconds).padStart(2, "0");
+    }
+
+    // Khởi tạo mặc định với kỳ thi & đợt có thời gian chờ lâu nhất
+    const initialSelection = getLongestRemainingSelection();
+    examSelect.value = initialSelection.exam.id;
+    populateBatchesForExam(initialSelection.exam, initialSelection.batch.id);
+    renderExamState(initialSelection.exam, initialSelection.batch, true);
+    setInterval(updateCountdown, 1000);
+
+    // 4. NGÂN HÀNG CÂU NÓI & TỰ ĐỘNG ĐỔI MỖI 10 GIÂY
+    const quotes = [
+      "Muốn tiến bộ thì phải học - Chủ tịch Hồ Chí Minh",
+      "Hãy học hỏi như bạn sẽ sống mãi mãi và sống như bạn sẽ chết ngay mai - Mahatma Gandhi ",
+      "Giáo dục là vũ khí mạnh nhất mà người ta có thể sử dụng để thay đổi cả thế giới - Nelson Mandela",
+      "Học tập là trải nghiệm. Còn tất cả mọi thứ chỉ là thông tin - Albert Einstein",
+      "Học tập không bao giờ tàn phệ trí tuệ / Người học học cả đời - Leonardo da Vinci",
+      "Học, học nữa, học mãi - Lê-nin",
+      "The beautiful thing about learning is that no one can take it away from you - Anonymous"
+    ];
+
+    let quoteIndex = 0;
+    const quoteElement = document.getElementById("quote");
+
+    function changeQuote() {
+      quoteElement.classList.add("fade-out");
+      setTimeout(() => {
+        quoteIndex = (quoteIndex + 1) % quotes.length;
+        quoteElement.textContent = quotes[quoteIndex];
+        quoteElement.classList.remove("fade-out");
+      }, 500);
+    }
+
+    setInterval(changeQuote, 10000);
+
+    // 5. XỬ LÝ MÀU NỀN / ĐỘ SÁNG / TẢI ẢNH / ĐẶT LẠI ẢNH MẶC ĐỊNH CỦA KỲ THI
     function adjustHexBrightness(hex, percent) {
       const cleanHex = hex.replace("#", "");
       let r = parseInt(cleanHex.substring(0, 2), 16);
@@ -1129,6 +1201,7 @@
       uploadedObjectUrl = URL.createObjectURL(file);
       bgMode = "image";
 
+      triggerBlurOverlay(420);
       document.body.style.backgroundColor = "#0f172a";
       document.body.style.backgroundImage = `url('${uploadedObjectUrl}')`;
       autoAdjustContrast(uploadedObjectUrl);
@@ -1145,12 +1218,11 @@
         uploadedObjectUrl = null;
       }
 
-      document.body.style.backgroundColor = "#0f172a";
-      document.body.style.backgroundImage = `url('${defaultBgImage}')`;
-      autoAdjustContrast(defaultBgImage);
+      triggerBlurOverlay(480);
+      applyExamDefaultBackground(currentExam, true);
     });
 
-    // 5. DANH SÁCH ẢNH ĐỘNG LỰC & XỬ LÝ CHUYỂN ẢNH
+    // 6. DANH SÁCH ẢNH ĐỘNG LỰC & XỬ LÝ CHUYỂN ẢNH
     const motivationImages = [
       "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1000&q=80",
       "https://images.unsplash.com/photo-1519834785169-98be25ec3f84?auto=format&fit=crop&w=1000&q=80",
